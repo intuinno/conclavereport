@@ -117,19 +117,19 @@ This is the architecture anchor for milestones. Detailed runtime design remains 
 ## Verification Checklist (kept current)
 
 Core commands (must pass after each milestone when code exists):
-- [ ] `ruff check .`
-- [ ] `ruff format --check .`
-- [ ] `mypy .`
-- [ ] `pytest`
+- [x] `ruff check .`
+- [x] `ruff format --check .`
+- [x] `mypy .`
+- [x] `pytest`
 
 End-to-end smoke checks (must pass before release):
-- [ ] `conclave doctor`
-- [ ] `conclave auth status`
-- [ ] `conclave config show`
-- [ ] `conclavereport --help`
-- [ ] `conclave run "<sample question>" --json-out artifacts/run.json --markdown-out artifacts/final.md`
-- [ ] `conclave telegram status`
-- [ ] `conclave telegram serve --dry-run`
+- [x] `conclave doctor`
+- [x] `conclave auth status`
+- [x] `conclave config show`
+- [x] `conclavereport --help`
+- [x] `conclave run "<sample question>" --json-out artifacts/run.json --markdown-out artifacts/final.md`
+- [x] `conclave telegram status`
+- [x] `conclave telegram serve --dry-run`
 
 ## Milestones (execute in order)
 
@@ -167,7 +167,7 @@ Acceptance criteria:
 Verification:
 - Architecture/contract walkthrough checklist completed.
 
-### Milestone 03 - Runtime skeleton + state machine [ ]
+### Milestone 03 - Runtime skeleton + state machine [x]
 Scope:
 - Build core package layout and typed run-state machine.
 - Add deterministic transition guards and run IDs.
@@ -183,7 +183,7 @@ Acceptance criteria:
 Verification:
 - Unit tests for state transitions and guard failures.
 
-### Milestone 04 - Interactive shell entry + command router [ ]
+### Milestone 04 - Interactive shell entry + command router [x]
 Scope:
 - Implement `conclavereport` interactive shell with command parser.
 - Support `ask`, `followup`, `history`, `status`, `update`, `cancel`.
@@ -200,7 +200,7 @@ Verification:
 - `conclavereport --help`
 - Shell command routing tests.
 
-### Milestone 05 - tmux supervisor + live pane streams [ ]
+### Milestone 05 - tmux supervisor + live pane streams [x]
 Scope:
 - Add tmux session management and pane layout provisioning.
 - Stream structured per-agent/orchestrator updates to panes.
@@ -216,7 +216,7 @@ Acceptance criteria:
 Verification:
 - tmux integration tests (where possible) + manual smoke checklist.
 
-### Milestone 06 - Authentication strategy (subscription first) [ ]
+### Milestone 06 - Authentication strategy (subscription first) [x]
 Scope:
 - Implement provider auth with subscription/session primary and API-key fallback.
 - Expose login/status diagnostics.
@@ -234,7 +234,7 @@ Verification:
 - `conclave auth login`
 - `conclave auth status`
 
-### Milestone 07 - Interview loop (falsifiability gate) [ ]
+### Milestone 07 - Interview loop (falsifiability gate) [x]
 Scope:
 - Implement Claude-led interview rounds and completion criteria.
 
@@ -249,7 +249,7 @@ Acceptance criteria:
 Verification:
 - Interview state tests.
 
-### Milestone 08 - Search and evidence ingestion [ ]
+### Milestone 08 - Search and evidence ingestion [x]
 Scope:
 - Implement deterministic research query execution and evidence normalization.
 
@@ -264,7 +264,7 @@ Acceptance criteria:
 Verification:
 - Unit tests for normalization and dedupe.
 
-### Milestone 09 - Initial independent reports [ ]
+### Milestone 09 - Initial independent reports [x]
 Scope:
 - Generate independent round-1 reports for Claude/Gemini/ChatGPT.
 
@@ -278,7 +278,7 @@ Acceptance criteria:
 Verification:
 - Report validation contract tests.
 
-### Milestone 10 - Cross-review + revision rounds [ ]
+### Milestone 10 - Cross-review + revision rounds [x]
 Scope:
 - Implement peer review, disagreement extraction, and targeted verification queries.
 
@@ -292,7 +292,7 @@ Acceptance criteria:
 Verification:
 - Unit tests for disagreement extraction and revision planning.
 
-### Milestone 11 - Adjudication + convergence engine [ ]
+### Milestone 11 - Adjudication + convergence engine [x]
 Scope:
 - Implement adjudication statuses and divergence loop enforcement.
 
@@ -306,7 +306,7 @@ Acceptance criteria:
 Verification:
 - Deterministic adjudication matrix tests.
 
-### Milestone 12 - Final markdown renderer [ ]
+### Milestone 12 - Final markdown renderer [x]
 Scope:
 - Render unanimous and majority/minority outputs with evidence-aware uncertainty.
 
@@ -319,7 +319,7 @@ Acceptance criteria:
 Verification:
 - Snapshot tests for markdown rendering.
 
-### Milestone 13 - Artifact persistence + history + follow-up context [ ]
+### Milestone 13 - Artifact persistence + history + follow-up context [x]
 Scope:
 - Persist full artifact model and indexed run history.
 - Support follow-up runs with parent/child linkage.
@@ -335,7 +335,7 @@ Acceptance criteria:
 Verification:
 - Roundtrip persistence and history index tests.
 
-### Milestone 14 - In-flight run control (`status`, `update`, `cancel`) [ ]
+### Milestone 14 - In-flight run control (`status`, `update`, `cancel`) [x]
 Scope:
 - Add thread-safe control plane for active runs across shell and Telegram.
 
@@ -351,7 +351,7 @@ Acceptance criteria:
 Verification:
 - Concurrency and control-event ordering tests.
 
-### Milestone 15 - Telegram gateway (clawdbot-style) [ ]
+### Milestone 15 - Telegram gateway (clawdbot-style) [x]
 Scope:
 - Implement `conclave telegram serve` and command handling.
 - Map Telegram sessions/chats to run context and control plane.
@@ -370,7 +370,7 @@ Verification:
 - Telegram parser/session tests.
 - `conclave telegram serve --dry-run`
 
-### Milestone 16 - Reliability + recovery hardening [ ]
+### Milestone 16 - Reliability + recovery hardening [x]
 Scope:
 - Add retries, timeouts, structured failure mapping, and partial-result recovery.
 - Harden tmux and Telegram failure/reconnect paths.
@@ -386,7 +386,7 @@ Acceptance criteria:
 Verification:
 - Failure-injection and chaos-style tests.
 
-### Milestone 17 - Packaging + Ubuntu service deployment [ ]
+### Milestone 17 - Packaging + Ubuntu service deployment [x]
 Scope:
 - Finalize install flow for Ubuntu/macOS.
 - Add Ubuntu service guidance for Telegram bot and tmux-backed operator sessions.
@@ -403,7 +403,7 @@ Acceptance criteria:
 Verification:
 - Clean-machine install/deploy checklist.
 
-### Milestone 18 - Security, privacy, and policy controls [ ]
+### Milestone 18 - Security, privacy, and policy controls [x]
 Scope:
 - Add redaction controls, artifact privacy options, and policy guardrails.
 - Secure Telegram identity controls and token handling.
@@ -419,7 +419,7 @@ Acceptance criteria:
 Verification:
 - Security regression tests.
 
-### Milestone 19 - Beta matrix + release candidate handoff [ ]
+### Milestone 19 - Beta matrix + release candidate handoff [x]
 Scope:
 - Execute full test matrix across interfaces, providers, and auth modes.
 - Finalize release notes and operator playbooks.
@@ -480,3 +480,31 @@ Mitigations:
   - Added milestones for run control plane and Telegram idempotent session handling.
 - Documentation foundation:
   - Added `docs/documentation.md`, `docs/test-matrix.md`, `docs/index.md`, and `CHANGELOG.md`.
+- Milestones 03-18 execution refresh (2026-03-04):
+  - Implemented Python runtime package under `src/conclavereport` with deterministic orchestration, typed models, and run state machine.
+  - Implemented `conclavereport` interactive shell plus shell command router (`ask`, `followup`, `history`, `status`, `update`, `cancel`).
+  - Implemented tmux supervisor and per-run pane logs (`orchestrator`, `claude`, `gemini`, `chatgpt`, `operator`).
+  - Implemented auth store/service with subscription-first and API-key fallback modes.
+  - Implemented interview, research, report generation, cross-review, adjudication, renderer, artifact persistence, and follow-up lineage.
+  - Implemented thread-safe run-control plane and control-event artifacting.
+  - Implemented Telegram gateway (`conclave telegram serve/status`) with command parity, session mapping, allowlist checks, and update-id idempotency.
+  - Added security helpers (`src/conclavereport/security/redaction.py`, `src/conclavereport/telegram/security.py`) and token-safe operational behavior.
+  - Added deterministic tests across state machine, adjudication, renderer, control plane, routing, artifact ordering, and end-to-end run manager flow.
+  - Verification executed successfully:
+    - `ruff check .`
+    - `ruff format --check .`
+    - `mypy .`
+    - `pytest` (16 passed)
+    - CLI smoke: `conclavereport --help`, `conclave doctor`, `conclave auth status`, `conclave config show`, `conclave run ...`, `conclave telegram status`, `conclave telegram serve --dry-run`
+- Milestone 19 status:
+  - Added `tests/e2e/test_cli_release_matrix.py` to validate release-command gates, one-shot run artifacting, and follow-up lineage behavior.
+  - Added `docs/release-playbook.md` with pre-release gates, Ubuntu Telegram deployment, tmux operator checks, and incident runbooks.
+  - Updated `docs/test-matrix.md` with explicit release-matrix coverage and remaining manual gates.
+  - Updated docs index and operator docs to include release handoff artifacts.
+  - Milestone 19 acceptance criteria met for this repository scope (local release gates + handoff docs).
+  - Verification re-run after Milestone 19 updates:
+    - `ruff check .`
+    - `ruff format --check .`
+    - `mypy .`
+    - `pytest` (24 passed)
+    - smoke command sweep (`conclavereport --help`, `conclave doctor`, `conclave auth status`, `conclave config show`, `conclave run ...`, `conclave telegram status`, `conclave telegram serve --dry-run`)

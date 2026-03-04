@@ -1,41 +1,97 @@
 # ConclaveReport
 
-ConclaveReport is an open-source multi-agent research CLI project.
+ConclaveReport is a terminal-first multi-agent research system with:
+- an interactive shell (`conclavereport`)
+- one-shot CLI commands (`conclave ...`)
+- tmux pane observability
+- a Telegram gateway for remote run control
 
-## Status
+## Features
 
-This repository is currently in a documentation-first planning phase. The runtime implementation is not yet complete.
+- Claude/Gemini/ChatGPT pipeline with deterministic orchestration.
+- Interview -> research -> cross-review -> adjudication -> final render workflow.
+- In-flight control events: `status`, `update`, `cancel`.
+- Follow-up runs with parent run lineage.
+- Replayable artifacts (`.json`) and markdown reports (`.md`).
+- Telegram slash command parity with shell command model.
 
-## Vision
+## Install (Ubuntu/macOS)
 
-ConclaveReport will provide:
-- an interactive terminal shell experience (`conclavereport`)
-- transparent multi-agent research orchestration (Claude, Gemini, ChatGPT)
-- tmux-based live observability panes for agent progress and orchestration status
-- a Telegram interface for remote run control on Ubuntu servers
-- auditable artifacts and deterministic adjudication outputs
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+```
 
-## Repository Layout
+## Quick Start
 
-- [`docs/index.md`](docs/index.md): documentation index
-- [`docs/prompt.md`](docs/prompt.md): product and execution prompt
-- [`docs/plans.md`](docs/plans.md): milestone-by-milestone implementation plan
-- [`docs/architecture.md`](docs/architecture.md): system architecture blueprint
-- [`docs/contracts.md`](docs/contracts.md): command, schema, and error contracts
-- [`docs/documentation.md`](docs/documentation.md): operator and user-facing documentation draft
-- [`docs/test-matrix.md`](docs/test-matrix.md): quality gates and test coverage plan
-- [`docs/implement.md`](docs/implement.md): implementation execution guide
+```bash
+# Interactive shell
+conclavereport
 
-## Quick Start (Current Phase)
+# One-shot run
+conclave run "Will EV battery costs decline by 2030?" \
+  --json-out artifacts/run.json \
+  --markdown-out artifacts/final.md
 
-1. Clone the repository.
-2. Read [`docs/prompt.md`](docs/prompt.md) for scope.
-3. Follow [`docs/plans.md`](docs/plans.md) milestones in order.
+# Health and config
+conclave doctor
+conclave auth status
+conclave config show
+```
 
-## Contributing
+## Auth
 
-Issues and pull requests are welcome. Prefer small, reviewable changes that keep docs and implementation in sync.
+Primary mode is subscription/session credential storage with API-key fallback.
+
+```bash
+conclave auth login claude --mode subscription
+conclave auth login gemini --mode subscription
+conclave auth login chatgpt --mode subscription
+conclave auth status
+```
+
+Environment variables are also supported:
+- `CLAUDE_SESSION_TOKEN` / `CLAUDE_API_KEY`
+- `GEMINI_SESSION_TOKEN` / `GEMINI_API_KEY`
+- `CHATGPT_SESSION_TOKEN` / `CHATGPT_API_KEY`
+
+## Telegram Gateway
+
+```bash
+export TELEGRAM_BOT_TOKEN=<token>
+conclave telegram status
+conclave telegram serve
+```
+
+Supported Telegram commands:
+- `/ask <question>`
+- `/followup <run_id> <question>`
+- `/history [limit]`
+- `/status [run_id]`
+- `/update <run_id> <instruction>`
+- `/cancel <run_id>`
+
+## Docs
+
+- [`docs/prompt.md`](docs/prompt.md)
+- [`docs/plans.md`](docs/plans.md)
+- [`docs/contracts.md`](docs/contracts.md)
+- [`docs/architecture.md`](docs/architecture.md)
+- [`docs/documentation.md`](docs/documentation.md)
+- [`docs/test-matrix.md`](docs/test-matrix.md)
+- [`docs/release-playbook.md`](docs/release-playbook.md)
+- [`docs/implement.md`](docs/implement.md)
+
+## Development Verification
+
+```bash
+ruff check .
+ruff format --check .
+mypy .
+pytest
+```
 
 ## License
 
-This project is licensed under the MIT License. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).

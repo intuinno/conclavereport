@@ -7,6 +7,7 @@ Primary docs:
 - `contracts.md`: CLI/data/provider/error contracts
 - `documentation.md`: operator guide and troubleshooting
 - `test-matrix.md`: validation and release test matrix
+- `release-playbook.md`: release candidate runbook and sign-off checklist
 
 Suggested reading order:
 1. `plans.md`
@@ -15,3 +16,4 @@ Suggested reading order:
 4. `contracts.md`
 5. `documentation.md`
 6. `test-matrix.md`
+7. `release-playbook.md`

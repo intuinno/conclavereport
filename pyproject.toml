@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conclavereport"
+version = "0.1.0"
+description = "Interactive multi-agent research CLI with tmux and Telegram interfaces"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "ConclaveReport" }]
+license = { text = "MIT" }
+dependencies = [
+  "typer>=0.12.0",
+  "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+telegram = [
+  "python-telegram-bot>=22.0",
+]
+search = [
+  "duckduckgo-search>=7.2.1",
+]
+dev = [
+  "pytest>=8.0",
+  "mypy>=1.8",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+conclave = "conclavereport.cli.main:app"
+conclavereport = "conclavereport.shell.app:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"
+exclude = [
+  "tests/fixtures",
+]
+
+[[tool.mypy.overrides]]
+module = [
+  "duckduckgo_search.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  "telegram.*",
+]
+ignore_missing_imports = true

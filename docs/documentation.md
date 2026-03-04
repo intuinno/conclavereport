@@ -1,165 +1,223 @@
 # ConclaveReport Documentation
 
-This document is the operator guide for ConclaveReport.
+This guide covers installation, operations, and troubleshooting for the implemented ConclaveReport runtime.
 
-## 1. What ConclaveReport Is
+## 1. Runtime Summary
 
-ConclaveReport is a terminal CLI that orchestrates a structured research process across Claude, Gemini, and ChatGPT Pro.
+ConclaveReport runs a deterministic multi-agent workflow:
+1. Interview to refine a falsifiable question.
+2. Independent reports from Claude, Gemini, and ChatGPT.
+3. Mandatory cross-review and revision rounds.
+4. Claude adjudication (`unanimous`, `majority`, `diverged`).
+5. Final markdown rendering + full artifact persistence.
 
-Workflow summary:
-1. Claude interviews the user until the question is falsifiable/verifiable.
-2. All three agents produce independent research reports.
-3. Each agent reviews peer reports and performs additional verification research.
-4. Claude adjudicates convergence.
-5. Claude renders the final output.
+Interfaces:
+- interactive shell: `conclavereport`
+- CLI command mode: `conclave ...`
+- Telegram bot gateway: `conclave telegram serve`
 
-Convergence outcomes:
-- `unanimous` (3/3 agree): unified final answer
-- `majority` (2/3 agree): majority and minority reports
-- `diverged` (0/3 agree): additional review/research rounds until at least 2 agree, subject to configured bounds
+## 2. Install and Setup
 
-## 2. Repository Status
+### 2.1 Ubuntu/macOS
 
-Current state:
-- Planning and documentation phase.
-- Runtime implementation is intentionally not present yet.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+```
 
-Use this documentation as the implementation and operation contract.
+### 2.2 Runtime directories
 
-## 3. Planned Command Surface
+Defaults:
+- artifacts: `~/.conclavereport/runs`
+- state: `~/.conclavereport/state`
+- logs: `~/.conclavereport/logs`
 
-Planned commands:
-- `conclave run`
+Override with:
+- `CONCLAVE_ARTIFACT_DIR`
+- `CONCLAVE_STATE_DIR`
+- `CONCLAVE_LOG_DIR`
+
+## 3. Authentication
+
+Primary mode: subscription/session token.
+Fallback mode: API key.
+
+Interactive login:
+```bash
+conclave auth login claude --mode subscription
+conclave auth login gemini --mode subscription
+conclave auth login chatgpt --mode subscription
+```
+
+Status:
+```bash
+conclave auth status
+```
+
+Environment variables (supported):
+- `CLAUDE_SESSION_TOKEN`, `CLAUDE_API_KEY`
+- `GEMINI_SESSION_TOKEN`, `GEMINI_API_KEY`
+- `CHATGPT_SESSION_TOKEN`, `CHATGPT_API_KEY`
+
+## 4. Command Surface
+
+### 4.1 CLI
+
+- `conclave run [question] [--json-out PATH] [--markdown-out PATH] [--parent-run-id RUN_ID]`
 - `conclave doctor`
-- `conclave auth login`
+- `conclave auth login ...`
 - `conclave auth status`
 - `conclave config show`
+- `conclave telegram status`
+- `conclave telegram serve [--dry-run]`
 
-## 4. Setup Prerequisites (Target Runtime)
+### 4.2 Interactive Shell
 
-Platform:
-- Ubuntu
-- macOS
+Start shell:
+```bash
+conclavereport
+```
 
-Runtime dependencies (target):
-- Python 3.10+
-- Network access for provider and search APIs
-- Provider auth configured (subscription login primary, API key fallback)
+Supported shell commands:
+- `ask <question>`
+- `followup <run_id> <question>`
+- `history [--limit N]`
+- `status [run_id]`
+- `update <run_id> <instruction>`
+- `cancel <run_id>`
+- `help`, `exit`
 
-## 5. Authentication Model
+Natural text without a command prefix is treated as `ask ...`.
 
-Primary:
-- subscription login/session-based provider auth
+## 5. tmux Observability
 
-Fallback:
-- API key-based provider auth
+When runs are launched from shell (`ask`/`followup`), ConclaveReport attempts tmux pane provisioning when tmux is available.
 
-Operational expectation:
-- `conclave auth status` should report provider readiness before `conclave run`.
+Per-run log files:
+- `orchestrator.log`
+- `claude.log`
+- `gemini.log`
+- `chatgpt.log`
+- `operator.log`
 
-## 6. Run Workflow (Operator View)
+Stored under: `~/.conclavereport/logs/<run_id>/`.
 
-1. Start run:
-   - `conclave run "<question>"`
-2. Answer Claude interview prompts.
-3. Watch progress stages:
-   - interview
-   - round-1 reports
-   - cross-review round(s)
-   - adjudication
-   - final render
-4. Optional artifacts:
-   - `--json-out artifacts/run.json`
-   - `--markdown-out artifacts/final.md`
+## 6. Telegram Gateway
 
-## 7. Output Semantics
+### 6.1 Required env
 
-Final markdown output:
-- Must clearly state answer and confidence posture.
-- Must include cited evidence links.
+- `TELEGRAM_BOT_TOKEN=<bot token>`
 
-When unanimous:
-- single final answer + verification summary
+Optional allowlist:
+- `CONCLAVE_TELEGRAM_ALLOWLIST=12345,67890`
 
-When majority:
-- Majority Report section
-- Minority Report section
+### 6.2 Commands
 
-## 8. Reliability and Guardrails
+- `/ask <question>`
+- `/followup <run_id> <question>`
+- `/history [limit]`
+- `/status [run_id]`
+- `/update <run_id> <instruction>`
+- `/cancel <run_id>`
 
-Configured bounds prevent infinite loops:
-- max interview rounds
-- max divergence rounds
+Gateway behavior:
+- chat sessions map to isolated active-run context
+- duplicate/out-of-order updates are dropped by `update_id`
+- restart continuity via persisted `telegram_state.json`
 
-Runtime should use:
-- retries with backoff for transient failures
-- explicit timeouts
-- typed error reporting
+## 7. Artifacts and History
 
-## 9. Artifact Model
+Per run, ConclaveReport writes:
+- `run_<id>.json` full artifact
+- `run_<id>.md` markdown report
 
-A run artifact should include:
-- initial question
+Artifact includes:
 - interview history and final interview decision
-- per-round reports by agent
-- review plans and verification queries
-- adjudication outcomes
-- final markdown output
+- per-round reports and review plans
+- adjudication history
 - runtime metrics and errors
+- control events (`status`, `update`, `cancel`)
+- interface events (`cli`, `shell`, `telegram` origins)
 
-## 10. Troubleshooting Guide (Target)
+History retrieval:
+- shell: `history [--limit N]`
+- Telegram: `/history [limit]`
 
-## 10.1 Auth failures
+## 8. Reliability and Safety
 
-Symptoms:
-- provider unauthorized
-- missing connected provider
+Implemented controls:
+- bounded interview rounds and divergence rounds
+- retry policy helper for transient steps
+- typed error categories (`AuthError`, `ProviderError`, `ConvergenceError`, etc.)
+- graceful cancel with partial artifact persistence
+- Telegram allowlist enforcement when configured
+- no plaintext secret echo in auth/status output
 
-Actions:
-- run `conclave auth status`
-- re-run `conclave auth login` for the failing provider
-- switch auth mode to fallback API key if subscription token is restricted
+## 9. Troubleshooting
 
-## 10.2 Model unavailable
-
-Symptoms:
-- requested model not found or not enabled
-
-Actions:
-- run `conclave doctor`
-- update provider model mapping config
-
-## 10.3 Search outage or degraded retrieval
+### 9.1 Auth missing
 
 Symptoms:
-- low/no evidence returned
+- `conclave doctor` warns/fails on provider auth checks
+- run fails with provider authentication error
 
-Actions:
-- retry run
-- reduce query fan-out or change search provider config
-- inspect artifact for failed query groups
+Fix:
+- run `conclave auth login <provider> --mode subscription`
+- or set env token/API key variables
 
-## 10.4 Persistent 3-way divergence
+### 9.2 Telegram startup fails
 
 Symptoms:
-- repeated `diverged` adjudications
+- `conclave telegram serve` exits with token error
 
-Actions:
-- increase `max_divergence_rounds`
-- refine question specificity through interview
-- manually review minority claim quality in artifact output
+Fix:
+- set `TELEGRAM_BOT_TOKEN`
+- verify network access to Telegram API
 
-## 11. Repo Structure Overview
+### 9.3 No tmux panes
 
-Current docs-first layout:
-- `README.md`
-- `docs/plans.md`
-- `docs/architecture.md`
-- `docs/contracts.md`
-- `docs/documentation.md`
-- `docs/test-matrix.md`
-- `docs/index.md`
+Symptoms:
+- shell run starts but no tmux session appears
 
-## 12. Implementation Phase Notes
+Fix:
+- install tmux and re-run `ask ...`
+- pane logs still exist under `~/.conclavereport/logs/<run_id>/`
 
-During implementation, keep this document synchronized with actual command behavior and examples.
+### 9.4 Divergence budget exhausted
+
+Symptoms:
+- run exits with convergence budget message/exit code 2
+
+Fix:
+- tighten question scope with follow-up
+- increase `CONCLAVE_MAX_DIVERGENCE_ROUNDS`
+
+## 10. Validation Commands
+
+```bash
+ruff check .
+ruff format --check .
+mypy .
+pytest
+
+conclave doctor
+conclave auth status
+conclave config show
+conclavereport --help
+conclave run "Will EV battery costs decline by 2030?" --json-out artifacts/run.json --markdown-out artifacts/final.md
+conclave telegram status
+conclave telegram serve --dry-run
+```
+
+## 11. Release Handoff
+
+For release-candidate execution and operator sign-off, use:
+- `docs/release-playbook.md`
+
+The playbook includes:
+- pre-release gates
+- Ubuntu Telegram deployment steps
+- tmux operator checks
+- incident runbooks
+- release sign-off template

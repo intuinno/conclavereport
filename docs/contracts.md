@@ -1,267 +1,341 @@
 # ConclaveReport Contracts
 
-This document defines stable interfaces for CLI behavior, runtime schemas, provider adapters, and error semantics.
+This document defines stable interfaces for CLI behavior, shell routing, Telegram routing, runtime schemas, provider adapters, adjudication, and failures.
 
-## 1. CLI Command Contracts
+## 1. Command Surface Contracts
 
-## 1.1 `conclave run`
+### 1.1 Binary and Exit-Code Conventions
+
+Binaries:
+- `conclavereport`: interactive shell entrypoint
+- `conclave`: command-mode entrypoint
+
+Global exit codes:
+- `0`: success
+- `1`: runtime/config/auth/provider/search/general failure
+- `2`: convergence budget exhausted
+- `130`: interrupted by user signal
+
+### 1.2 `conclavereport`
 
 Purpose:
-- Execute full interview -> research -> review -> adjudication -> output pipeline.
+- Start terminal-first interactive shell.
+
+Behavioral contract:
+- Presents prompt and accepts natural questions and command-form entries.
+- If input does not start with known command token, it is treated as `ask <input>`.
+- Shares the same orchestration engine as `conclave run` and Telegram.
+
+Interactive command grammar:
+- `ask <question>`
+- `followup <run_id> <question>`
+- `history [--limit N]`
+- `status [run_id]`
+- `update <run_id> <instruction>`
+- `cancel <run_id>`
+- `help`
+- `exit`
+
+### 1.3 `conclave run [question]`
+
+Purpose:
+- Execute interview -> research -> cross-review -> adjudication -> render pipeline once.
 
 Inputs:
-- positional `question` (optional in interactive mode)
+- positional `question` (optional; prompts interactively if absent)
 - `--json-out <path>`
 - `--markdown-out <path>`
 - `--max-interview-rounds <int>`
 - `--max-divergence-rounds <int>`
+- `--parent-run-id <run_id>` (for follow-up lineage)
 
 Behavioral contract:
-- If no question provided, prompt interactively.
-- Must always run at least one cross-review round after initial reports.
-- Must enforce convergence rules exactly.
+- Must execute at least one cross-review round after initial reports.
+- Must persist control/interface events in artifact.
+- Must enforce bounded interview/divergence rounds.
 
-Outputs:
-- terminal final markdown
-- optional run artifact JSON
-- optional markdown output file
-
-Exit codes:
-- `0`: success
-- `1`: runtime/config/auth/provider/search failure
-- `2`: convergence budget exhausted
-
-## 1.2 `conclave doctor`
+### 1.4 `conclave doctor`
 
 Purpose:
-- Validate runtime environment and provider readiness.
+- Validate platform/runtime and provider readiness.
 
 Checks:
-- runtime version
-- auth availability by provider
-- configured model IDs
-- required tools/dependencies
+- Python version compatibility
+- writable artifact directory
+- tmux availability (warn-only if missing)
+- Telegram token presence (warn-only)
+- provider auth availability by mode
 
-Exit codes:
-- `0`: healthy
-- `1`: one or more critical failures
-
-## 1.3 `conclave auth login`
+### 1.5 `conclave auth login`
 
 Purpose:
-- Perform provider authentication flow.
+- Save or refresh provider auth credentials.
 
 Inputs:
-- provider selector (`claude`, `gemini`, `chatgpt`, `all`)
-- mode selector (`subscription`, `api-key`, `auto`)
-
-Output contract:
-- explicit provider auth status summary
-
-Exit codes:
-- `0`: requested provider auth flow completed successfully
-- `1`: auth/login failure, missing dependency, or unsupported mode
-
-## 1.4 `conclave auth status`
-
-Purpose:
-- Print current auth and provider availability.
-
-Output contract:
-- per-provider auth status
-- resolved model id
-- effective auth mode
-
-Exit codes:
-- `0`: status retrieval successful
-- `1`: status check failure
-
-## 1.5 `conclave config show`
-
-Purpose:
-- Print effective runtime configuration after env + CLI/default resolution.
-
-Output contract:
-- normalized runtime configuration (round limits, provider model routing, search settings, artifact defaults)
-- source attribution for key values when available (default/env/flag)
-
-Exit codes:
-- `0`: config displayed successfully
-- `1`: invalid configuration detected
-
-## 1.6 Artifact export behavior
-
-Purpose:
-- Persist machine-auditable and human-readable outputs from `conclave run`.
+- `provider`: `claude|gemini|chatgpt|all`
+- `mode`: `subscription|api-key|auto`
 
 Behavioral contract:
-- `--json-out <path>` writes complete run artifact JSON.
-- `--markdown-out <path>` writes final markdown report.
-- Missing parent directories are created when permitted.
-- Writes are atomic when possible (`tmp -> rename`) to avoid partial output corruption.
+- Primary path is `subscription` token/session storage.
+- Fallback path is `api-key` storage.
+- Never prints secret values.
 
-Exit codes:
-- `0`: export completed (or export paths not requested)
-- `1`: export path/write failure
+### 1.6 `conclave auth status`
 
-## 2. Core Data Schemas
+Output contract:
+- provider
+- effective auth mode
+- auth readiness (`ready|missing|degraded`)
+- configured model id
 
-## 2.1 `InterviewDecision`
+### 1.7 `conclave config show`
+
+Output contract:
+- normalized effective config
+- source attribution (default/env/file/flag)
+
+### 1.8 Telegram Commands
+
+Telegram slash command grammar:
+- `/ask <question>`
+- `/followup <run_id> <question>`
+- `/history [limit]`
+- `/status [run_id]`
+- `/update <run_id> <instruction>`
+- `/cancel <run_id>`
+
+Telegram control commands:
+- `/start`: greeting + quick usage
+- `/help`: command guide
+
+## 2. Runtime and Schema Contracts
+
+### 2.1 Enumerations
+
+- `AgentName`: `claude|gemini|chatgpt`
+- `RunState`: `queued|running|paused|canceled|completed|failed`
+- `RunStage`: `intake|interview|initial_research|cross_review|adjudication|render|persist`
+- `AdjudicationStatus`: `unanimous|majority|diverged`
+- `EventOrigin`: `cli|shell|telegram|system`
+
+### 2.2 `InterviewDecision`
 
 Fields:
 - `done: bool`
-- `question_to_user: string | null`
-- `refined_question: string`
-- `falsifiable_hypothesis: string`
-- `verification_checks: string[]`
-- `assumptions: string[]`
+- `question_to_user: str | null`
+- `refined_question: str`
+- `falsifiable_hypothesis: str`
+- `verification_checks: list[str]`
+- `assumptions: list[str]`
 
 Rules:
-- if `done == true`, `question_to_user` must be null
-- `verification_checks` must be non-empty at final interview state
+- if `done == true`, `question_to_user == null`
+- final state requires non-empty `verification_checks`
 
-## 2.2 `SearchHit`
+### 2.3 `SearchHit`
 
 Fields:
-- `query: string`
-- `title: string`
-- `url: string`
-- `snippet: string`
+- `query: str`
+- `title: str`
+- `url: str`
+- `snippet: str`
 
 Rules:
-- `url` must be absolute
-- duplicate URLs should be removed before report generation
+- URL must be absolute
+- dedupe by canonical URL before evidence conversion
 
-## 2.3 `EvidenceItem`
-
-Fields:
-- `claim: string`
-- `source_url: string`
-- `source_title: string | null`
-- `support: string`
-- `quality: "high" | "medium" | "low"`
-
-## 2.4 `AgentReport`
+### 2.4 `EvidenceItem`
 
 Fields:
-- `agent: "claude" | "gemini" | "chatgpt"`
+- `claim: str`
+- `source_url: str`
+- `source_title: str | null`
+- `support: str`
+- `quality: high|medium|low`
+
+### 2.5 `AgentReport`
+
+Fields:
+- `agent: AgentName`
 - `round_index: int`
-- `short_answer: string`
-- `final_answer: string`
-- `key_claims: string[]`
-- `evidence: EvidenceItem[]`
-- `counterpoints: string[]`
-- `remaining_uncertainties: string[]`
-- `confidence: float (0..1)`
+- `short_answer: str`
+- `final_answer: str`
+- `key_claims: list[str]`
+- `evidence: list[EvidenceItem]`
+- `counterpoints: list[str]`
+- `remaining_uncertainties: list[str]`
+- `confidence: float` in `[0.0, 1.0]`
+
+### 2.6 `ReviewPlan`
+
+Fields:
+- `agent: AgentName`
+- `peer_reports_seen: list[AgentName]`
+- `disagreements: list[str]`
+- `verification_queries: list[str]`
+
+### 2.7 `AdjudicationResult`
+
+Fields:
+- `status: AdjudicationStatus`
+- `majority_agents: list[AgentName]`
+- `minority_agents: list[AgentName]`
+- `rationale: str`
+- `consensus_answer: str | null`
 
 Rules:
-- `agent` must match assigned execution agent
-- `confidence` must be bounded [0,1]
+- `unanimous`: `majority_agents` contains all three, `minority_agents` empty
+- `majority`: `majority_agents` length 2, `minority_agents` length 1
+- `diverged`: both sets empty
 
-## 2.5 `ReviewPlan`
-
-Fields:
-- `disagreements: string[]`
-- `verification_queries: string[]`
-
-## 2.6 `AdjudicationResult`
+### 2.8 `InterfaceEvent`
 
 Fields:
-- `status: "unanimous" | "majority" | "diverged"`
-- `majority_agents: AgentName[]`
-- `minority_agents: AgentName[]`
-- `rationale: string`
-- `consensus_answer: string | null`
+- `event_id: str`
+- `run_id: str | null`
+- `origin: EventOrigin`
+- `actor_id: str`
+- `event_type: str`
+- `payload: dict`
+- `timestamp_utc: str`
 
 Rules:
-- `unanimous`: majority_agents must contain all 3
-- `majority`: majority_agents length must equal 2 and minority_agents length 1
-- `diverged`: majority_agents/minority_agents must be empty
+- `event_id` must be globally unique
+- all control actions must produce `InterfaceEvent`
 
-## 2.7 `RunArtifact`
+### 2.9 `ControlEvent`
 
 Fields:
+- `run_id: str`
+- `kind: status|update|cancel`
+- `instruction: str | null`
+- `requested_by: str`
+- `requested_at_utc: str`
+- `sequence_no: int`
+
+Rules:
+- `update` requires non-empty instruction
+- `sequence_no` monotonic per run
+
+### 2.10 `RunArtifact`
+
+Fields:
+- `schema_version`
 - `run_id`
+- `parent_run_id`
+- `origin`
+- `operator_id`
 - `started_at`
+- `finished_at`
+- `state`
 - `initial_question`
 - `interview_history`
 - `final_interview_decision`
 - `reports_by_round`
+- `review_plans_by_round`
 - `adjudications`
-- `final_markdown`
+- `final_output`
 - `runtime_metrics`
-- `errors` (if any)
+- `errors`
+- `control_events`
+- `interface_events`
+
+Rules:
+- key ordering must be stable for deterministic snapshots
+- canceled/failed runs must still persist partial artifact
 
 ## 3. Provider Adapter Contract
 
-Provider interface (logical):
-- `generate(system_prompt, user_prompt, *, temperature, max_tokens) -> str`
+Interface:
+- `name() -> AgentName`
+- `auth_status() -> ProviderAuthStatus`
 - `health_check() -> ProviderHealth`
+- `generate(prompt: PromptEnvelope) -> str`
 
-`ProviderHealth` must include:
+Auth strategy contract:
+- `subscription` mode is attempted first when configured and credential present
+- fallback to `api-key` mode if subscription unavailable
+- emitted status must explicitly declare chosen mode
+
+`ProviderAuthStatus` fields:
+- `provider`
+- `ready: bool`
+- `effective_mode: subscription|api-key|none`
+- `model_id`
+- `message`
+
+`ProviderHealth` fields:
 - `provider`
 - `auth_ok`
 - `models_available`
-- `error_message | null`
+- `latency_ms`
+- `error_message`
 
-Behavioral requirements:
-- provider adapters must never return partial malformed structures to orchestration.
-- orchestration must validate and repair/abort on malformed model outputs.
-
-## 4. Research Adapter Contract
-
-Search interface:
-- `run_search(queries: string[], per_query: int) -> SearchHit[]`
-
-Requirements:
-- dedupe by URL
-- preserve originating query for each hit
-- fail with typed error or graceful fallback result
-
-## 5. Adjudication Logic Contract
+## 4. Adjudication and Convergence Contract
 
 Inputs:
-- final refined question/hypothesis
-- current round reports from all 3 agents
+- refined interview package
+- latest report from each of three agents
 
-Rules:
-- compare substantive conclusions, not wording.
-- exactly one valid status outcome per adjudication.
-- divergence loop must continue only when status == `diverged`.
+Deterministic rules:
+- comparison is on substantive claims and conclusion polarity
+- exactly one status per round
+- one mandatory cross-review round before first adjudication
+- if `diverged`, run additional cross-review + adjudication until at least two agree or divergence budget exhausted
 
-## 6. Rendering Contract
+Output policy:
+- `unanimous`: single consolidated final report
+- `majority`: majority and minority sections
+- `diverged` at budget limit: fail with typed convergence error and partial report
 
-Final renderer inputs:
-- `InterviewDecision`
-- latest `AgentReport` set
-- final `AdjudicationResult`
+## 5. Run-Control and Follow-Up Contract
 
-Output:
-- Markdown text
+### 5.1 `status`
 
-Formatting rules:
-- `unanimous`: one consolidated answer section + verification summary
-- `majority`: separate Majority and Minority sections
-- include explicit uncertainty statements where evidence is weak
+- Returns state, stage, elapsed time, active per-agent tasks, retry counts, timeout markers.
+- If no run id supplied, resolves to latest active run for actor/session.
 
-## 7. Configuration Contract
+### 5.2 `update`
 
-Config sources:
-- env vars
-- CLI flags (override env)
+- Appends instruction to run control queue with monotonic sequence id.
+- Orchestrator applies updates at safe checkpoints between sub-steps.
+- Applied instructions must be recorded in artifact with stage context.
 
-Required capability (at least one auth route per provider in use):
-- Claude provider access
-- Gemini provider access
-- ChatGPT provider access
+### 5.3 `cancel`
 
-Bounded runtime params:
-- `max_interview_rounds`
-- `max_divergence_rounds`
-- `search_queries_per_round`
-- `search_results_per_query`
+- Idempotent request: repeated cancels return same terminal intent.
+- Orchestrator transitions run to `canceled` at next cancel-safe checkpoint.
+- Partial artifact and markdown summary must be persisted.
 
-## 8. Error Contract
+### 5.4 Follow-up semantics
+
+- `followup` creates a new run with `parent_run_id` reference.
+- Child run may reuse prior evidence but must mark reused items with provenance.
+- Parent artifact remains immutable.
+
+## 6. Telegram Gateway Contract
+
+Session mapping:
+- `chat_id` maps to one logical operator session.
+- active run mapping is tracked per `chat_id`.
+
+Identity contract:
+- `actor_id` is `telegram:<chat_id>`.
+- optional allowlist controls command authorization.
+
+Update handling:
+- each Telegram `update_id` processed at most once.
+- duplicate/out-of-order updates are ignored with audit event.
+- command execution must be idempotent where feasible (`status`, `cancel`).
+
+Service continuity:
+- gateway persists last processed `update_id` and session map.
+- on restart, bot resumes polling without reprocessing handled updates.
+
+Status snapshot contract:
+- `/status` response includes stage summary and per-agent progress snippets from runtime buffers/tmux logs when available.
+
+## 7. Error Contract
 
 Typed categories:
 - `ConfigError`
@@ -270,19 +344,21 @@ Typed categories:
 - `SearchError`
 - `ValidationError`
 - `ConvergenceError`
+- `ControlConflictError`
+- `PersistenceError`
+- `TelegramGatewayError`
 
-CLI guarantees:
-- user-facing error messages must be actionable.
-- fatal errors must return non-zero exit code.
-- artifact write should still occur on recoverable partial failures when possible.
+Guarantees:
+- user-facing errors are actionable
+- fatal errors use non-zero exit code
+- recoverable partial failures still produce artifact when possible
 
-## 9. Compatibility Contract
+## 8. Compatibility Contract
 
 Supported:
-- Ubuntu terminal
+- Ubuntu terminal (primary server target)
 - macOS terminal
 
 Non-goals for initial release:
 - Windows-specific packaging
-- GUI/TUI beyond terminal prompts
-- server-hosted multi-user backend
+- GUI application outside terminal ecosystem
