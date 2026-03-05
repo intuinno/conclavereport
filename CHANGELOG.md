@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- npm launcher package (`package.json`, `bin/conclave.js`, `bin/conclavereport.js`) that invokes the Python runtime and supports optional auto-install of the pip package.
 - Full Python runtime implementation under `src/conclavereport`.
 - Interactive shell entrypoint `conclavereport` with command router:
   - `ask`, `followup`, `history`, `status`, `update`, `cancel`.
@@ -44,4 +45,7 @@
   - `conclave config show`
   - `conclave run ... --json-out ... --markdown-out ...`
   - `conclave telegram status`
-  - `conclave telegram serve --dry-run`
+- `conclave telegram serve --dry-run`
+- `npm run build`
+- `npm run pack:check`
+- `npm run publish:dry-run`

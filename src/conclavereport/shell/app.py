@@ -36,3 +36,7 @@ def main() -> None:
         print("Starts the interactive ConclaveReport shell.")
         raise SystemExit(0)
     raise SystemExit(run_shell())
+
+
+if __name__ == "__main__":
+    main()

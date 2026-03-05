@@ -37,6 +37,31 @@ This playbook is the operational handoff for release candidates.
    conclave telegram status
    conclave telegram serve --dry-run
    ```
+5. Build and validate package artifacts:
+   ```bash
+   python -m pip install build twine
+   python -m build
+   twine check dist/*
+   npm run build
+   npm run pack:check
+   npm run publish:dry-run
+   ```
+
+Prerequisites for real publish:
+- PyPI API token available as `TWINE_USERNAME=__token__` and `TWINE_PASSWORD=<pypi-token>`
+- npm authentication configured (`npm whoami` succeeds or `NPM_TOKEN` is configured)
+
+## 1.1 Publish Commands
+
+Python (PyPI):
+```bash
+python -m twine upload dist/*
+```
+
+npm:
+```bash
+npm publish --access public
+```
 
 ## 2. Ubuntu Server Telegram Deployment
 

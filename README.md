@@ -17,11 +17,43 @@ ConclaveReport is a terminal-first multi-agent research system with:
 
 ## Install (Ubuntu/macOS)
 
+### End-user install
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install .
+```
+
+### Developer install
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
 ```
+
+### Build distributables (wheel + sdist)
+
+```bash
+python -m pip install build
+python -m build
+# outputs: dist/conclavereport-0.1.0-py3-none-any.whl and .tar.gz
+```
+
+### npm launcher install
+
+```bash
+npm install -g conclavereport
+# then use:
+conclave --help
+conclavereport --help
+```
+
+Launcher behavior:
+- prefers local `.venv/bin/python` when present
+- otherwise uses `python3`/`python` from `PATH`
+- if the Python package is missing, set `CONCLAVE_NPM_AUTO_INSTALL=1` to allow an install attempt
 
 ## Quick Start
 
@@ -90,6 +122,8 @@ ruff check .
 ruff format --check .
 mypy .
 pytest
+npm run build
+npm run pack:check
 ```
 
 ## License

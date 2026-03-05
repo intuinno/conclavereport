@@ -1,0 +1,29 @@
+{
+  "name": "conclavereport",
+  "version": "0.1.0",
+  "description": "npm launcher for the Python-based ConclaveReport CLI",
+  "license": "MIT",
+  "bin": {
+    "conclave": "bin/conclave.js",
+    "conclavereport": "bin/conclavereport.js"
+  },
+  "files": [
+    "bin/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "pack:check": "npm pack --dry-run",
+    "publish:dry-run": "npm publish --dry-run --access public"
+  },
+  "keywords": [
+    "cli",
+    "research",
+    "multi-agent",
+    "python-launcher"
+  ]
+}

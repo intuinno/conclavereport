@@ -23,8 +23,35 @@ Interfaces:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+pip install .
+```
+
+Developer setup:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -e '.[dev]'
 ```
+
+Build package artifacts:
+
+```bash
+python -m pip install build
+python -m build
+```
+
+npm launcher package checks:
+
+```bash
+npm run build
+npm run pack:check
+```
+
+npm launcher runtime notes:
+- uses local `.venv/bin/python` first when present
+- otherwise uses `python3`/`python` in `PATH`
+- optional auto-install behavior can be enabled with `CONCLAVE_NPM_AUTO_INSTALL=1`
 
 ### 2.2 Runtime directories
 
